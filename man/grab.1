@@ -1,21 +1,24 @@
-.TH GRAB 1 "November 2026" "grab 1.0" "User Commands"
+.TH GRAB 1 "November 2026" "grab 1.1" "User Commands"
 .SH NAME
 grab \- collect code context into the X11 clipboard
 .SH SYNOPSIS
 .B grab
+[\fB\-e\fR \fIdir\fR]
 .I path
 .br
 .B grab find
 .I query
 [\fB\-c\fR \fIlines\fR]
+[\fB\-e\fR \fIdir\fR]
 [\fIpath\fR]
 .br
 .B grab fn
 .I name
+[\fB\-e\fR \fIdir\fR]
 [\fIpath\fR]
 .SH DESCRIPTION
 .B grab
-is a command-line utility that collects text files, search snippets, or full function definitions from a codebase and places the formatted output directly into the X11 clipboard. Binary files and common build or VCS directories (.git, build, node_modules, __pycache__) are ignored automatically.
+is a command-line utility that collects text files, search snippets, or full function definitions from a codebase and places the formatted output directly into the X11 clipboard. Binary files and common build or VCS directories (.git, build, node_modules, __pycache__) are ignored automatically. Git submodules are skipped with a placeholder notice.
 .SH COMMANDS
 .TP
 .I path
@@ -31,7 +34,7 @@ across files and copy matching lines along with surrounding context lines.
 .BI fn " name"
 Locate function definitions matching
 .I name
-and extract their full brace-delimited bodies.
+and extract their full bodies.
 .SH OPTIONS
 .TP
 .BI \-c " lines"
@@ -39,17 +42,20 @@ Number of context lines to include before and after each match in
 .B find
 mode (default: 5).
 .TP
+.BR \-e ", " \-\-except " " \fIdir\fR
+Exclude matching directory names or paths from traversal. May be specified multiple times.
+.TP
 .BR \-h ", " \-\-help
 Display usage information and exit.
 .SH EXAMPLES
 .TP
-Copy the entire src directory:
-.B grab src
+Copy the current directory excluding tests and docs:
+.B grab \-e tests \-\-except docs .
 .TP
 Search for "TODO" with 10 lines of context:
 .B grab find "TODO" \-c 10
 .TP
-Extract the function main from the current directory:
-.B grab fn main
+Extract the function main from src:
+.B grab fn main src
 .SH AUTHOR
 nezdanchick

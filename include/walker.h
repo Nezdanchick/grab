@@ -14,6 +14,8 @@ typedef struct {
     const char *query;
     int context_lines;
     int files_matched;
+    const char **except_dirs;
+    int except_count;
 } GrabOptions;
 
 void process_path(const char *path, StrBuf *out, GrabOptions *opts);

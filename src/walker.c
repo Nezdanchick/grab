@@ -17,6 +17,39 @@ static bool is_ignored_name(const char *name) {
     return false;
 }
 
+static bool is_excepted(const char *name, const char *fullpath, const GrabOptions *opts) {
+    for (int i = 0; i < opts->except_count; i++) {
+        const char *ex = opts->except_dirs[i];
+        size_t ex_len = strlen(ex);
+        while (ex_len > 1 && ex[ex_len - 1] == '/') {
+            ex_len--;
+        }
+        if (strncmp(name, ex, ex_len) == 0 && name[ex_len] == '\0') {
+            return true;
+        }
+        const char *clean_path = fullpath;
+        if (strncmp(clean_path, "./", 2) == 0) {
+            clean_path += 2;
+        }
+        if (strncmp(clean_path, ex, ex_len) == 0 && clean_path[ex_len] == '\0') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool is_git_submodule(const char *dirpath) {
+    char gitpath[4096];
+    size_t plen = strlen(dirpath);
+    if (plen > 0 && dirpath[plen - 1] == '/') {
+        snprintf(gitpath, sizeof(gitpath), "%s.git", dirpath);
+    } else {
+        snprintf(gitpath, sizeof(gitpath), "%s/.git", dirpath);
+    }
+    struct stat st;
+    return stat(gitpath, &st) == 0;
+}
+
 static bool has_extension(const char *filepath, const char *ext) {
     size_t flen = strlen(filepath);
     size_t elen = strlen(ext);
@@ -354,7 +387,7 @@ static void process_file(const char *filepath, StrBuf *out, GrabOptions *opts) {
     free(content);
 }
 
-void process_path(const char *path, StrBuf *out, GrabOptions *opts) {
+static void walk_dir(const char *path, StrBuf *out, GrabOptions *opts, bool is_root) {
     struct stat st;
     if (stat(path, &st) != 0) {
         perror(path);
@@ -364,6 +397,13 @@ void process_path(const char *path, StrBuf *out, GrabOptions *opts) {
     if (S_ISREG(st.st_mode)) {
         process_file(path, out, opts);
     } else if (S_ISDIR(st.st_mode)) {
+        if (!is_root && is_git_submodule(path)) {
+            if (opts->mode == MODE_ALL) {
+                sb_append_fmt(out, "=== %s (git submodule) ===\n\n", path);
+            }
+            return;
+        }
+
         DIR *dir = opendir(path);
         if (!dir) {
             perror(path);
@@ -380,8 +420,15 @@ void process_path(const char *path, StrBuf *out, GrabOptions *opts) {
             } else {
                 snprintf(fullpath, sizeof(fullpath), "%s/%s", path, entry->d_name);
             }
-            process_path(fullpath, out, opts);
+
+            if (is_excepted(entry->d_name, fullpath, opts)) continue;
+
+            walk_dir(fullpath, out, opts, false);
         }
         closedir(dir);
     }
+}
+
+void process_path(const char *path, StrBuf *out, GrabOptions *opts) {
+    walk_dir(path, out, opts, true);
 }
